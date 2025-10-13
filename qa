@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+import os
+import sys
+import re
+import torch
+
+# Allow running from repo root
+REPO_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, REPO_DIR)
+
+from demo import load_model, predict  # reuse model + predict
+from src.data import tokenize
+
+
+def split_sentences(text: str):
+    # Split on . ! ? and strip
+    parts = re.split(r"[.!?]", text)
+    return [p.strip().lower() for p in parts if p.strip()]
+
+
+def main():
+    if len(sys.argv) != 3:
+        print("Usage: ./qa \"<story sentences>\" \"<question>\"")
+        print("Example: ./qa \"Mary moved to the bathroom. John went to the hallway.\" \"Where is Mary?\"")
+        sys.exit(1)
+
+    story_raw = sys.argv[1]
+    question_raw = sys.argv[2]
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    ckpt = os.path.join(REPO_DIR, "runs", "memn2n_t1.pt")
+    model, word2idx, idx2word, cand_mask = load_model(ckpt, emb_dim=100, hops=3, device=device)
+
+    story_lines = split_sentences(story_raw)
+    question_tokens = tokenize(question_raw)
+
+    ans = predict(model, word2idx, idx2word, story_lines, question_tokens, device, cand_mask)
+    print(ans)
+
+if __name__ == "__main__":
+    # Optional: reduce matplotlib cache warnings
+    os.environ.setdefault("MPLCONFIGDIR", os.path.join(REPO_DIR, ".mpl"))
+    os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
+    main()
