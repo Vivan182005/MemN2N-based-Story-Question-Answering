@@ -2,60 +2,113 @@
 
 This project implements End-to-End Memory Networks (MemN2N) and an LSTM-augmented MemN2N variant with Position Encoding (PE) and Temporal Encoding (TE) for question answering on bAbI English 10k Tasks 1 & 2.
 
-### Setup
+### Quickstart
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip3 install --upgrade pip
+pip3 install -r requirements.txt
 ```
 
-### Data
-- By default, scripts will auto-download the bAbI en-10k dataset.
-- You can also provide your own path with `--data-dir`. If not found, a synthetic fallback (compatible format) is generated for Tasks 1 & 2.
+Data path used by default examples:
+- /Users/vivannaik/Desktop/ML_MINIPROJECT/data/tasks_1-20_v1-2/en-10k
 
 ### Training
 
 ```bash
-python train.py --model memn2n --task 1 --epochs 60 --hops 3 --emb-dim 100
-python train.py --model lstm_memn2n --task 2 --epochs 80 --hops 3 --emb-dim 100
+python3 train.py \
+  --model memn2n \
+  --task 1 \
+  --data-dir /Users/vivannaik/Desktop/ML_MINIPROJECT/data \
+  --epochs 80 \
+  --hops 3 \
+  --emb-dim 100 \
+  --dropout 0.1 \
+  --lr 5e-4 \
+  --auto-pe-te
 ```
 
-Common optional flags:
-- `--data-dir PATH` (default: `./data/babi`)
-- `--dropout 0.2` (default: 0.2)
-- `--lr 0.001` (Adam)
-- `--batch-size 64`
-- `--patience 10` (early stopping)
-- `--max-grad-norm 40.0`
-- `--pe` / `--no-pe` (position encoding)
-- `--te` / `--no-te` (temporal encoding)
-- `--auto-pe-te` (choose best PE/TE variant automatically)
+- Features: PE/TE toggles with auto-selection, Adam, early stopping, gradient clip, dropout.
+- Best checkpoint: `runs/memn2n_t1.pt`
 
-### Evaluation
+### Evaluation (accuracy + attention heatmaps)
 
 ```bash
-python eval.py --model memn2n --task 1 --hops 3 --emb-dim 100 --checkpoint runs/memn2n_t1.pt
+python3 eval.py \
+  --model memn2n \
+  --task 1 \
+  --data-dir /Users/vivannaik/Desktop/ML_MINIPROJECT/data \
+  --hops 3 \
+  --emb-dim 100 \
+  --checkpoint runs/memn2n_t1.pt
 ```
 
-Prints accuracy per task and a tiny attention heatmap for 2 examples.
+### Ask Questions (CLI)
 
-### Repro Commands
-
+- One-shot format (story inline):
 ```bash
-# Task 1 (MemN2N)
-python train.py --model memn2n --task 1 --epochs 60 --hops 3 --emb-dim 100 --auto-pe-te
-python eval.py --model memn2n --task 1 --hops 3 --emb-dim 100 --checkpoint runs/memn2n_t1.pt
-
-# Task 2 (LSTM-MemN2N)
-python train.py --model lstm_memn2n --task 2 --epochs 80 --hops 3 --emb-dim 100 --auto-pe-te
-python eval.py --model lstm_memn2n --task 2 --hops 3 --emb-dim 100 --checkpoint runs/lstm_memn2n_t2.pt
+python3 demo.py \
+  --checkpoint runs/memn2n_t1.pt \
+  --hops 3 \
+  --emb-dim 100 \
+  --story "john went to the hallway|mary went to the kitchen|john went to the garden" \
+  --question "where is john"
 ```
+- Interactive session (multiple QAs):
+```bash
+python3 demo.py --checkpoint runs/memn2n_t1.pt --hops 3 --emb-dim 100 --interactive
+```
+
 
 ### Results
 
-| Task | Model        | Acc |
-|------|--------------|-----|
-| 1    | MemN2N       | 98%+ |
-| 2    | LSTM-MemN2N  | 98%+ |
+| Task | Model   | Hops | Dim | Acc (test) |
+|------|---------|------|-----|------------|
+| 1    | MemN2N  | 3    | 100 | 99.40%     |
 
-Note: Accuracy depends on random seed and PE/TE selection. The provided defaults aim to reach ≥98%.
+Note: Accuracy depends on seed and PE/TE selection. Defaults aim for ≥98%.
+
+### Tips
+- If you see Matplotlib cache warnings:
+```bash
+export MPLCONFIGDIR=$(pwd)/.mpl && mkdir -p .mpl
+```
+- Data fallback: if bAbI isn’t found, scripts can auto-download or generate synthetic Task 1/2 data.
+
+### Troubleshooting
+
+- Missing dataset (en-10k):
+  - Ensure it exists at `data/tasks_1-20_v1-2/en-10k`. Otherwise, set `--data-dir` to the parent `data` folder and the code will try to auto-download; if that fails, it will use synthetic data.
+- Checkpoint not found:
+  - Train first so `runs/memn2n_t1.pt` is created, or pass `--checkpoint` to an existing file.
+- Matplotlib permission/cache issues:
+  - Set `MPLCONFIGDIR` as above before running `eval.py` to plot attention.
+- CUDA out of memory / no GPU:
+  - It automatically falls back to CPU. You can reduce `--batch-size` if you hit OOM.
+- Reproducibility:
+  - Use `--seed` in `train.py` to fix randomness.
+
+### .gitignore (recommended)
+
+Add a `.gitignore` with:
+
+```gitignore
+.venv/
+__pycache__/
+*.pyc
+.mpl/
+
+# Training artifacts
+runs/*.pt
+runs/*.log
+runs/*.pid
+
+# Large archives/datasets (optional)
+data/tasks_1-20_v1-2.tar.gz
+data/babi_tasks.tar.gz
+data/tasks_1-20_v1-2/hn/
+data/tasks_1-20_v1-2/hn-10k/
+data/tasks_1-20_v1-2/shuffled/
+data/tasks_1-20_v1-2/shuffled-10k/
+```
+# MemN2N-based-Story-Question-Answering
